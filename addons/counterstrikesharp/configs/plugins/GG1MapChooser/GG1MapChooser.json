@@ -1,0 +1,17 @@
+{
+  "VoteSettings": {
+    "EndMapVoteMenuMode": "both",
+    "VotingTime": 25,
+    "ChangeMapAfterVote": false
+  },
+  "WinDrawSettings": {
+    "VoteDependsOnRoundWins": true,
+    "TriggerRoundsBeforeEnd": 2,
+    "TriggerRoundsBeforeEndVoteAtRoundStart": true,
+    "ChangeMapAfterWinDraw": true
+  },
+  "TimeLimitSettings": {
+    "VoteDependsOnTimeLimit": false
+  },
+  "ConfigVersion": 1
+}

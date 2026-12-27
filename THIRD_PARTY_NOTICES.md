@@ -32,3 +32,11 @@ Steam's content delivery network and the panel caches images locally on demand.
 The Windows desktop panel redistributes Microsoft WebView2 SDK components and
 Newtonsoft.Json. Their license and notice files are included in the `licenses`
 directory of the Windows package.
+
+InventorySimulator is adapted from Ian Lucas's cs2-css-inventory-simulator
+3.8.4 (0fa7549f2bb84c9bc07d0762eb2e23c2f8425df6), distributed under MIT.
+https://github.com/ianlucas/cs2-css-inventory-simulator
+The complete notice is included as licenses/InventorySimulator.txt in the
+Windows archive and addons/counterstrikesharp/plugins/InventorySimulator/License.txt
+in the source tree. The fork adds listen-server inventory matching, spawn
+reconciliation, diagnostics and agent paths from BotRandomizer.

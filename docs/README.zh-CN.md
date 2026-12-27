@@ -2,8 +2,8 @@
 
 # CS2-Bot-Improver
 
-[![最新版本](https://img.shields.io/github/v/release/ed0ard/CS2-Bot-Improver?display_name=tag&sort=semver)](https://github.com/ed0ard/CS2-Bot-Improver/releases/latest)
-[![累计下载](https://img.shields.io/github/downloads/ed0ard/CS2-Bot-Improver/total)](https://github.com/ed0ard/CS2-Bot-Improver/releases)
+[![最新版本](https://img.shields.io/github/v/release/YuiKira/CS2-Bot-Improver?display_name=tag)](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)
+[![累计下载](https://img.shields.io/github/downloads/YuiKira/CS2-Bot-Improver/total)](https://github.com/YuiKira/CS2-Bot-Improver/releases)
 [![许可证：AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../LICENSE)
 ![支持平台：Windows 与 Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-5c6bc0)
 
@@ -32,16 +32,12 @@ CS2-Bot-Improver 面向喜欢与人机博弈，或想和朋友一起挑战人机
 
 ## 安装
 
-请前往 **[最新版本](https://github.com/ed0ard/CS2-Bot-Improver/releases/latest)** 页面，下载与你的操作系统相对应的安装包。
+请前往 **[最新版本](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)** 下载 Windows 完整包。R5 已集成好友选图和真人饰品，房主端按玩家 SteamID 从 inventory.cstrike.app 读取装备。升级前请阅读 [R5 说明](../dist/R5-NOTES.md)。
 
 ### Windows
 
-1. 下载并解压 **CS2BotImprover.zip**。
-
-> [!NOTE]
-> 如果你的Windows专用服务器并非只用于人机对局，请下载 **CS2BotImprover_rules_unchanged.zip**，以保留标准游戏规则。
-
-2. 将 **Panel v1.4.4.exe** 放在方便使用的位置。
+1. 退出 CS2，下载并解压 **release-windows.zip**。
+2. 备份自定义配置，尤其是 GG1MapChooser.json。
 
    <img width="128" height="128" alt="CS2 Bot Improver Panel 应用图标" src="https://github.com/user-attachments/assets/7271dc7d-2436-484b-8359-6531f4abd710" />
 
@@ -53,7 +49,7 @@ CS2-Bot-Improver 面向喜欢与人机博弈，或想和朋友一起挑战人机
 
    <img width="540" height="181" alt="将 Windows 安装包中的文件复制到 game/csgo" src="https://github.com/user-attachments/assets/6a8645fc-78e7-4f3a-92d3-5d1b6d913918" />
 
-5. 打开 **Panel v1.4.4.exe**，选择**机器人模式**，然后点击**启动 CS2**。
+5. 打开 **Panel.exe**，选择**机器人模式**，然后点击**启动 CS2**。
 
    <img width="339" height="129" alt="在 Panel 中选择 Bot Mode 并启动 CS2" src="https://github.com/user-attachments/assets/dc806991-c940-43cf-a614-f49012fae4a7" />
 
@@ -175,9 +171,7 @@ negev     m249
 <details>
 <summary><strong>会导致 VAC 封禁吗？</strong></summary>
 
-不会。从本仓库 [Releases](https://github.com/ed0ard/CS2-Bot-Improver/releases) 下载的正版插件不会导致 VAC 封禁。
-
-如果你另外安装或使用了为真人玩家更换皮肤等不属于本项目的功能，则不在上述保证范围内，相关风险需要由使用者自行承担。
+R5 集成了真人饰品插件，仅用于私人机器人对局。进入官方匹配前请先切回联机模式。
 
 </details>
 

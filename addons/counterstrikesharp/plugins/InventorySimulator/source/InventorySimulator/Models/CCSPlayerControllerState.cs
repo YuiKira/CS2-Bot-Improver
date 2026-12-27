@@ -1,0 +1,89 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Ian Lucas. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using CounterStrikeSharp.API.Core;
+using Timer = CounterStrikeSharp.API.Modules.Timers.Timer;
+
+namespace InventorySimulator;
+
+public class CCSPlayerControllerState(ulong steamId)
+{
+    public ulong SteamID = steamId;
+    public bool IsFetching = false;
+    public bool AwaitingSpawnInventory;
+    public bool IsAuthenticating = false;
+    public bool IsLoadedFromFile = false;
+    public long WsUpdatedAt = 0;
+    public long SprayUsedAt = 0;
+    public PlayerInventory? Inventory = Inventories.Get(steamId);
+    public Timer? UseCmdTimer;
+    public bool IsUseCmdBlocked = false;
+    public float UsePressedAt = 0;
+    public Action? PostFetchCallback;
+
+    private static readonly ConcurrentDictionary<
+        (ulong SteamID, int Team, int Slot),
+        (nint Ptr, string? Hash, int? Stattrak)
+    > _econItemViewManager = [];
+
+    public void TriggerPostFetch()
+    {
+        if (PostFetchCallback != null)
+        {
+            PostFetchCallback();
+            PostFetchCallback = null;
+        }
+    }
+
+    public void DisposeUseCmdTimer()
+    {
+        UseCmdTimer?.Kill();
+        UseCmdTimer = null;
+    }
+
+    public bool HasEquippedGloves(byte team, CEconItemView hands, InventoryItem glove)
+    {
+        var key = (SteamID, (int)team, (int)loadout_slot_t.LOADOUT_SLOT_CLOTHING_HANDS);
+        return hands.Initialized && hands.ItemDefinitionIndex == glove.Def &&
+            _econItemViewManager.TryGetValue(key, out var entry) && entry.Hash == glove.Hash &&
+            new CEconItemView(entry.Ptr).ItemID == hands.ItemID;
+    }
+
+    public nint GetEconItemView(int team, int slot, InventoryItem item, nint copyFrom = 0)
+    {
+        var key = (SteamID, team, slot);
+        var isCached = _econItemViewManager.TryGetValue(key, out var entry);
+        if (
+            isCached
+            && item.Hash != null
+            && entry.Hash == item.Hash
+            && entry.Stattrak == item.Stattrak
+        )
+            return entry.Ptr;
+        var itemView = isCached
+            ? new CEconItemView(entry.Ptr)
+            : SchemaHelper.CreateCEconItemView(copyFrom);
+        itemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID);
+        _econItemViewManager[key] = (itemView.Handle, item.Hash, item.Stattrak);
+        return itemView.Handle;
+    }
+
+    public void ClearEconItemView()
+    {
+        foreach (var key in _econItemViewManager.Keys)
+            if (key.SteamID == SteamID)
+                if (_econItemViewManager.TryRemove(key, out var entry))
+                    Marshal.FreeHGlobal(entry.Ptr);
+    }
+
+    public static void ClearAllEconItemView()
+    {
+        foreach (var key in _econItemViewManager.Keys)
+            if (_econItemViewManager.TryRemove(key, out var entry))
+                Marshal.FreeHGlobal(entry.Ptr);
+    }
+}

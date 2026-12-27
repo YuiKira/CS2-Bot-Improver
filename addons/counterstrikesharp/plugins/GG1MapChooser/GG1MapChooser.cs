@@ -38,7 +38,7 @@ namespace MapChooser;
 public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
 {
     public override string ModuleName => "GG1_MapChooser";
-    public override string ModuleVersion => "v1.8.0-startup.1";
+    public override string ModuleVersion => "v1.8.0-listen1";
     public override string ModuleAuthor => "Sergey";
     public override string ModuleDescription => "Map chooser, voting, rtv, nominate, etc.";
     public MCCoreAPI MCCoreAPI { get; set; } = null!;
@@ -2233,6 +2233,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             return;
         }
         int ConfigMapsInVote = 0;
+        _votedMap = 0;
         optionCounts.Clear();
         votePlayers.Clear();
         UpdateLowPlayerMode(false);
@@ -2444,6 +2445,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             }
             return;
         }
+        var ballot = GlobalChatMenu;
         if (Config.VoteSettings.IncludeNoVote)
         {
             if (useWasd)
@@ -2470,6 +2472,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             {
                 GlobalChatMenu?.AddMenuOption(_localizer["novote.line"], (player, option) =>
                 {
+                    if (!IsVoteInProgress || ballot != GlobalChatMenu) return;
                     if (!votePlayers.ContainsKey(player.Slot) && option != null && option.Text != null)
                     {
                         votePlayers.Add(player.Slot, "novote.line");
@@ -2518,6 +2521,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             {
                 GlobalChatMenu?.AddMenuOption(_localizer["extend.map"], (player, option) =>
                 {
+                    if (!IsVoteInProgress || ballot != GlobalChatMenu) return;
                     if (!votePlayers.ContainsKey(player.Slot) && option != null && option.Text != null)
                     {
                         votePlayers.Add(player.Slot, "extend.map");
@@ -2576,6 +2580,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
                 {
                     GlobalChatMenu?.AddMenuOption(GetDisplayName(mapsToVote[i]), (player, option) =>
                     {
+                        if (!IsVoteInProgress || ballot != GlobalChatMenu) return;
                         if (!votePlayers.ContainsKey(player.Slot) && option != null && option.Text != null) // if contains - means we have his vote already and skip this vote
                         {
                             mapNameKey = GetMapKeyByDisplayNameOrKey(option.Text);
@@ -2613,86 +2618,64 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             GlobalChatMenu.PostSelectAction = CounterStrikeSharp.API.Modules.Menu.PostSelectAction.Close;
         }
 
-        var playerEntities = Utilities.GetPlayers().Where(p => IsValidPlayer(p));
-        bool playSound = !string.IsNullOrEmpty(Config.OtherSettings.VoteStartSound);
-
-        foreach (var player in playerEntities)
+        var chat = ballot;
+        var wasd = GlobalWASDMenu;
+        var notified = new Dictionary<int, IMenuInstance?>();
+        var opened = new HashSet<WasdMenuPlayer>();
+        bool Current() => IsVoteInProgress && chat == GlobalChatMenu && wasd == GlobalWASDMenu;
+        // Retry late joins and busy menus without reopening a deliberately closed menu.
+        void Deliver()
         {
-            if (!Config.VoteSettings.SpectatorsCanVote && player.Team == CsTeam.Spectator)
-                continue;
-            if (useChat && GlobalChatMenu != null)
-                MenuManager.OpenChatMenu(player, GlobalChatMenu!);
-            if (useWasd)
-                TryOpenWASDMenu(player);
-            if (playSound)
-                player.ExecuteClientCommand("play " + Config.OtherSettings.VoteStartSound);
-        }
-
-        AddTimer((float)timeToMapVote, () => TimerVoteMap(changeTime), TimerFlags.STOP_ON_MAPCHANGE);
-        Logger.LogInformation($"TimerVoteMap started to trigger in {timeToMapVote}");
-    }
-    private void TryOpenWASDMenu(CCSPlayerController pl)
-    {
-        if (MCCoreAPI.GGMC_IsPlayerActiveMenu(pl.Slot))
-        {
-            if (players[pl.Slot] != null &&
-                players[pl.Slot].ActivateMenu == null &&
-                Config.VoteSettings.VotingTime - 2 > 0)
+            if (!Current()) return;
+            foreach (var p in Utilities.GetPlayers())
             {
-                int slot = pl.Slot;
-                players[slot].TimerCounts = Config.VoteSettings.VotingTime - 2;
-                players[slot].ActivateMenu = AddTimer(1.0f, () =>
+                if (!CanVoteOnMap(p) || votePlayers.ContainsKey(p.Slot)) continue;
+                try
                 {
-                    if (players[slot] != null && players[slot].ActivateMenu != null)
+                    if (!notified.ContainsKey(p.Slot))
                     {
-                        if (players[slot].TimerCounts-- < 0)
-                        {
-                            try
-                            {
-                                players[slot].ActivateMenu?.Kill();
-                            }
-                            catch (SystemException)
-                            {
-
-                            }
-                            players[slot].ActivateMenu = null;
-                            return;
-                        }
-                        var plr = Utilities.GetPlayerFromSlot(slot);
-                        if (plr != null && IsValidPlayer(plr))
-                        {
-                            if (!MCCoreAPI.GGMC_IsPlayerActiveMenu(slot))
-                            {
-                                try
-                                {
-                                    players[slot].ActivateMenu?.Kill();
-                                }
-                                catch (SystemException)
-                                {
-
-                                }
-                                players[slot].ActivateMenu = null;
-                                players[slot].TimerCounts = -1;
-                                wASDMenu.manager.OpenMainMenu(plr, GlobalWASDMenu);
-                            }
-                        }
-                        else
-                        {
-                            Logger.LogError($"ERROR: Can't get player controller for slot {slot} to activate menu");
-                        }
+                        if (chat != null) MenuManager.OpenChatMenu(p, chat);
+                        notified[p.Slot] = chat == null ? null : MenuManager.GetActiveMenu(p);
+                        Logger.LogInformation("[MapVote] slot={Slot} team={Team} chat={Chat}", p.Slot, p.Team, useChat);
+                        if (!string.IsNullOrEmpty(Config.OtherSettings.VoteStartSound))
+                            p.ExecuteClientCommand("play " + Config.OtherSettings.VoteStartSound);
                     }
-                }, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
-            }
-            else
-            {
-                Logger.LogError($"ERROR: Can't start ActivateMenu timer for player slot {pl.Slot}");
+                    if (wasd == null) continue;
+                    var menu = wASDMenu.EnsurePlayer(p);
+                    if (opened.Contains(menu) || menu.ActiveMenu) continue;
+                    wASDMenu.manager.OpenMainMenu(p, wasd);
+                    if (menu.MainMenu == wasd && menu.ActiveMenu)
+                    {
+                        opened.Add(menu);
+                        Logger.LogInformation("[MapVote] slot={Slot} WASD opened", p.Slot);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogWarning(ex, "[MapVote] menu failed for slot {Slot}", p.Slot);
+                }
             }
         }
-        else
+        var retry = AddTimer(1f, Deliver, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
+        AddTimer(timeToMapVote, () =>
         {
-            wASDMenu.manager.OpenMainMenu(pl, GlobalWASDMenu);
-        }
+            retry.Kill();
+            if (!Current()) return;
+            if (chat != null)
+                foreach (var p in Utilities.GetPlayers())
+                    if (notified.TryGetValue(p.Slot, out var sent) && sent != null &&
+                        ReferenceEquals(MenuManager.GetActiveMenu(p), sent))
+                        MenuManager.CloseActiveMenu(p);
+            Logger.LogInformation("[MapVote] invited={Count} ballots={Votes}", notified.Count, votePlayers.Count);
+            TimerVoteMap(changeTime);
+        }, TimerFlags.STOP_ON_MAPCHANGE);
+        Deliver();
     }
+
+    private bool CanVoteOnMap(CCSPlayerController? p) =>
+        p is { IsValid: true, IsBot: false, IsHLTV: false, Connected: PlayerConnectedState.Connected }
+        && (p.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist ||
+            (Config.VoteSettings.SpectatorsCanVote && p.Team == CsTeam.Spectator));
 
     [GameEventHandler(HookMode.Post)]
     public HookResult OnChat(EventPlayerChat @event, GameEventInfo info)
@@ -2875,13 +2858,14 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void RtvCommand(CCSPlayerController caller, CommandInfo command)
     {
-        if (!IsValidPlayer(caller))
+        if (!CanVoteOnMap(caller))
         {
             Console.WriteLine("Invalid rtv caller");
             return;
         }
         if (Config.RTVSettings.AllowRTV)
         {
+            players[caller.Slot] ??= new Player { putInServer = true };
             UpdateLowPlayerMode(false);
             if (IsLowPlayerModeActive())
             {
@@ -2942,11 +2926,12 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
                             StartRTV();
                             return;
                         }
-                        var playerEntities = Utilities.GetPlayers().Where(p => IsValidPlayer(p));
+                        var playerEntities = Utilities.GetPlayers().Where(CanVoteOnMap);
                         if (playerEntities != null && playerEntities.Any())
                         {
                             foreach (var playerController in playerEntities)
                             {
+                                players[playerController.Slot] ??= new Player { putInServer = true };
                                 PrintToPlayerChat(playerController, "rtv.entered", caller.PlayerName);
                                 if (!players[playerController.Slot].SeenRtv)
                                 {
@@ -3693,7 +3678,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
                     }
                     else if (winningMaps.Count > 1)
                     {
-                        var rand = random.Next(0, winningMaps.Count - 1);
+                        var rand = random.Next(winningMaps.Count);
                         _selectedMap = winningMaps[rand];
                     }
                     else
@@ -3893,28 +3878,15 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
     {
         int total = 0;
         int rtvs = 0;
-        var playerEntities = Utilities.GetPlayers().Where(p => IsValidPlayer(p));
-        if (playerEntities != null && playerEntities.Any())
+        foreach (var player in Utilities.GetPlayers().Where(CanVoteOnMap))
         {
-            foreach (var player in playerEntities)
+            if (players[player.Slot]?.VotedRtv == true)
             {
-                if (players[player.Slot] != null)
-                {
-                    if (players[player.Slot].VotedRtv)
-                    {
-                        rtvs++;
-                        total++;
-                    }
-                    else
-                    {
-                        if (player.Team == CsTeam.CounterTerrorist
-                            || player.Team == CsTeam.Terrorist)
-                        {
-                            total++;
-                        }
-                    }
-                }
+                rtvs++;
+                total++;
             }
+            else if (player.Team is CsTeam.CounterTerrorist or CsTeam.Terrorist)
+                total++;
         }
 
         if (total > 0)
@@ -4735,6 +4707,22 @@ public class WASDMenu
             player.UpdateCenterHtml();
         }
     }
+    internal WasdMenuPlayer EnsurePlayer(CCSPlayerController p)
+    {
+        if (Players.TryGetValue(p.Slot, out var existing) && existing.player.Handle == p.Handle)
+            return existing;
+        var menu = new WasdMenuPlayer(_plugin)
+        {
+            player = p,
+            Buttons = TryGetButtons(p, out var buttons) ? buttons : 0,
+            Localizer = _plugin._localizer
+        };
+        menu.UpdateLocalization();
+        ButtonHoldState.TryRemove(p.Slot, out _);
+        Players[p.Slot] = menu;
+        return menu;
+    }
+
     private static bool TryGetButtons(CCSPlayerController? controller, out PlayerButtons buttons)
     {
         buttons = 0;
@@ -4905,7 +4893,7 @@ public class VoteSettings
 
     /* End of map vote menu mode: "wasd", "chat", or "both" */
     [JsonPropertyName("EndMapVoteMenuMode")]
-    public string EndMapVoteMenuMode { get; set; } = "";
+    public string EndMapVoteMenuMode { get; set; } = "both";
 
     /* Yes/No Vote (to change map or not) in Panorama menu */
     [JsonPropertyName("YesNoVotePanorama")]
@@ -5005,7 +4993,7 @@ public class WinDrawSettings
 
     /* Number of rounds before the game end to start a vote, usually 1. 0 does not work :( */
     [JsonPropertyName("TriggerRoundsBeforeEnd")]
-    public int TriggerRoundsBeforeEnd { get; set; } = 1;
+    public int TriggerRoundsBeforeEnd { get; set; } = 2;
 
     /* Vote triggered in number of rounds before the game end executed on RoundStart if true and RoundEnd if false */
     [JsonPropertyName("TriggerRoundsBeforeEndVoteAtRoundStart")]
@@ -5017,7 +5005,7 @@ public class WinDrawSettings
 
     /* Plugin will Change to Map voted before, after the win or draw event */
     [JsonPropertyName("ChangeMapAfterWinDraw")]
-    public bool ChangeMapAfterWinDraw { get; set; } = false;
+    public bool ChangeMapAfterWinDraw { get; set; } = true;
 }
 public class TimeLimitSettings
 {
@@ -5183,8 +5171,6 @@ public class Player
     {
         return !string.IsNullOrEmpty(ProposedMaps);
     }
-    public Timer? ActivateMenu { get; set; }
-    public int TimerCounts { get; set; } = 0;
 }
 public class MaxRoundsManager
 {

@@ -32,15 +32,14 @@ CS2-Bot-Improver enhances Counter-Strike 2 bots for offline matches and private 
 
 ## Installation
 
+**R5 for Windows** includes GG1MapChooser and InventorySimulator for private matches. The host retrieves equipped items from inventory.cstrike.app using each player's SteamID. See [R5 setup and upgrade notes](dist/R5-NOTES.md) before updating custom map settings.
+
 Download the package for your operating system from the **[latest release](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)**.
 
 ### Windows
 
-1. Download and extract **CS2BotImprover.zip**.
-> [!NOTE]
-> Running a dedicated server that is not only for bot matches?  
-On Windows, please download **CS2BotImprover_rules_unchanged.zip** to preserve the standard game rules.
-2. Move **Panel.exe** somewhere convenient.
+1. Close CS2 and extract **release-windows.zip**.
+2. Back up custom settings, including GG1MapChooser.json. Keep Panel.exe with the other package files.
 
    <img width="128" height="128" alt="CS2 Bot Improver Panel application icon" src="https://github.com/user-attachments/assets/7271dc7d-2436-484b-8359-6531f4abd710" />
 
@@ -48,7 +47,7 @@ On Windows, please download **CS2BotImprover_rules_unchanged.zip** to preserve t
 
    <img width="405" height="256" alt="The game/csgo directory inside a CS2 installation" src="https://github.com/user-attachments/assets/ae2be90e-6742-4f1f-8e0c-096b728d5dbd" />
 
-4. Copy all remaining files from the extracted package folder into `game/csgo`.
+4. Copy all files from the extracted package folder into `game/csgo`.
 
    <img width="540" height="181" alt="Copying the Windows package files into game/csgo" src="https://github.com/user-attachments/assets/6a8645fc-78e7-4f3a-92d3-5d1b6d913918" />
 
