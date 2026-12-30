@@ -45,18 +45,20 @@ public static class CCSPlayerControllerExtensions
 
         public void HandleConnect()
         {
+            PlayerHelper.Observe(self);
             self.Revalidate();
             self.RefreshInventory();
         }
 
         public async void RefreshInventory(bool force = false)
         {
+            var state = self.GetState();
             if (!force)
             {
                 await self.FetchInventory();
                 Server.NextWorldUpdate(() =>
                 {
-                    if (self.IsValid)
+                    if (self.IsValid && self.SteamID == state.SteamID && self.GetState() == state)
                         self.HandleInventoryLoad();
                 });
                 return;
@@ -65,7 +67,7 @@ public static class CCSPlayerControllerExtensions
             await self.FetchInventory(force: true);
             Server.NextWorldUpdate(() =>
             {
-                if (self.IsValid)
+                if (self.IsValid && self.SteamID == state.SteamID && self.GetState() == state)
                 {
                     self.PrintToChat(
                         Runtime.Plugin.Localizer["invsim.ws_completed", Rules.GetChatPrefix()]
@@ -76,6 +78,12 @@ public static class CCSPlayerControllerExtensions
             });
         }
 
+        public ulong InventoryRequestId()
+        {
+            var id = self.AuthorizedSteamID?.SteamId64 ?? self.SteamID;
+            return (uint)id == (uint)self.SteamID ? id : 0;
+        }
+
         public async Task FetchInventory(bool force = false)
         {
             var controllerState = self.GetState();
@@ -83,17 +91,27 @@ public static class CCSPlayerControllerExtensions
                 return;
             if (controllerState.IsFetching)
                 return;
+            var id = self.InventoryRequestId();
+            if (id == 0 || self.SteamID != controllerState.SteamID)
+                return;
             controllerState.IsFetching = true;
-            var response = await Api.FetchEquippedAsync(self.SteamID);
-            if (response != null)
+            try
             {
-                var inventory = new PlayerInventory(response);
-                inventory.InitializeWearOverrides();
-                controllerState.WsUpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                controllerState.Inventory = inventory;
+                var response = await Api.FetchEquippedAsync(id);
+                if (response != null)
+                {
+                    var inventory = new PlayerInventory(response);
+                    inventory.InitializeWearOverrides();
+                    controllerState.WsUpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    controllerState.FetchedFor = id;
+                    controllerState.Inventory = inventory;
+                }
             }
-            controllerState.IsFetching = false;
-            controllerState.TriggerPostFetch();
+            finally
+            {
+                controllerState.IsFetching = false;
+                controllerState.TriggerPostFetch();
+            }
         }
 
         public void HandleInventoryLoad()
@@ -120,8 +138,23 @@ public static class CCSPlayerControllerExtensions
 
         public void HandleSpawn()
         {
+            PlayerHelper.Observe(self);
+            if (self.SteamID != 0 && self.GetState().SteamID != self.SteamID)
+                self.HandleConnect();
             InventoryTrace.Snapshot(self, "spawn");
             self.QueueSpawnCosmetics();
+            var state = self.GetState();
+            if (!state.VerificationScheduled && self.TeamNum is 2 or 3 && !self.IsHLTV)
+            {
+                state.VerificationScheduled = true;
+                var slot = self.Slot;
+                Runtime.Plugin.AddTimer(12f, () =>
+                {
+                    var current = Utilities.GetPlayerFromSlot(slot);
+                    if (current?.IsValid == true && !current.IsBot && current.GetState() == state)
+                        current.VerifyInventory(state);
+                }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
+            }
             var id = self.SteamID;
             Runtime.Plugin.AddTimer(2f, () =>
             {
@@ -133,6 +166,33 @@ public static class CCSPlayerControllerExtensions
                 if (!self.IsValid)
                     return;
                 self.RespawnPet();
+            });
+        }
+
+        private async void VerifyInventory(CCSPlayerControllerState state)
+        {
+            InventoryTrace.Snapshot(self, "verify");
+            if (self.SteamID != state.SteamID)
+            {
+                self.HandleConnect();
+                self.QueueSpawnCosmetics();
+                return;
+            }
+            var old = state.Inventory;
+            var slot = self.Slot;
+            if (state.IsFetching || Inventories.Has(state.SteamID) ||
+                (old?.MusicKit?.MusicId > 0 && old.Agents.GetValueOrDefault(self.TeamNum)?.Def > 0 &&
+                 state.FetchedFor == self.InventoryRequestId()))
+                return;
+            await self.FetchInventory(force: true);
+            Server.NextWorldUpdate(() =>
+            {
+                var current = Utilities.GetPlayerFromSlot(slot);
+                if (current?.IsValid != true || current.IsBot || current.GetState() != state ||
+                    current.SteamID != state.SteamID || state.Inventory == old)
+                    return;
+                state.AwaitingSpawnInventory = true;
+                current.HandleInventoryLoad();
             });
         }
 
@@ -181,8 +241,21 @@ public static class CCSPlayerControllerExtensions
                 {
                     hands.AttributeList.Attributes.RemoveAll();
                     hands.ApplyAttributes(glove, loadout_slot_t.LOADOUT_SLOT_CLOTHING_HANDS, state.SteamID);
+                    foreach (var (name, value) in glove.GetAttributes())
+                        hands.AttributeList.SetOrAddAttributeValueByName(name, value);
                     Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_EconGloves");
-                    pawn.SyncGlovesBodygroup();
+                    pawn.AcceptInput("SetBodygroup", value: "first_or_third_person,0");
+                    var gloveId = hands.ItemID;
+                    var slot = self.Slot;
+                    Runtime.Plugin.AddTimer(0.2f, () =>
+                    {
+                        var current = Utilities.GetPlayerFromSlot(slot);
+                        if (current?.IsValid == true && current.GetState() == state &&
+                            current.PlayerPawn.Raw == pawnId && current.TeamNum == team &&
+                            current.PlayerPawn.Value is { IsValid: true } active &&
+                            active.EconGloves.ItemID == gloveId)
+                            active.SyncGlovesBodygroup();
+                    }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
                     InventoryTrace.Snapshot(self, "glove-retry");
                 }
                 else if (changedModel)
@@ -553,6 +626,7 @@ public static class CCSPlayerControllerExtensions
 
         public void HandleDisconnect()
         {
+            PlayerHelper.Forget(self);
             if (!ConVars.IsPersistInventory.Value && !Inventories.Has(self.SteamID))
                 self.GetState().Inventory = null;
         }

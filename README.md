@@ -32,7 +32,7 @@ CS2-Bot-Improver enhances Counter-Strike 2 bots for offline matches and private 
 
 ## Installation
 
-**R5 for Windows** includes GG1MapChooser and InventorySimulator for private matches. The host retrieves equipped items from inventory.cstrike.app using each player's SteamID. See [R5 setup and upgrade notes](dist/R5-NOTES.md) before updating custom map settings.
+**v1.4.10 for Windows** includes GG1MapChooser and InventorySimulator for private matches. The host retrieves equipped items from inventory.cstrike.app using each player's SteamID. See the [setup and upgrade notes](dist/v1.4.10.md) before updating custom map settings.
 
 Download the package for your operating system from the **[latest release](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)**.
 

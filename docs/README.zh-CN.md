@@ -32,7 +32,7 @@ CS2-Bot-Improver 面向喜欢与人机博弈，或想和朋友一起挑战人机
 
 ## 安装
 
-请前往 **[最新版本](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)** 下载 Windows 完整包。R5 已集成好友选图和真人饰品，房主端按玩家 SteamID 从 inventory.cstrike.app 读取装备。升级前请阅读 [R5 说明](../dist/R5-NOTES.md)。
+请前往 **[最新版本](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)** 下载 Windows 完整包。v1.4.10 已集成好友选图和真人饰品，房主端按玩家 SteamID 从 inventory.cstrike.app 读取装备。升级前请阅读[版本说明](../dist/v1.4.10.md)。
 
 ### Windows
 
@@ -171,7 +171,7 @@ negev     m249
 <details>
 <summary><strong>会导致 VAC 封禁吗？</strong></summary>
 
-R5 集成了真人饰品插件，仅用于私人机器人对局。进入官方匹配前请先切回联机模式。
+真人饰品插件仅用于私人机器人对局。进入官方匹配前请先切回联机模式。
 
 </details>
 

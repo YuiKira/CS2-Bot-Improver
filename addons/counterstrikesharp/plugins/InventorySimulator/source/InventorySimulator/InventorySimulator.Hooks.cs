@@ -20,7 +20,7 @@ public partial class InventorySimulator
         {
             player.Revalidate();
             var controllerState = player.GetState();
-            if (controllerState.Inventory == null)
+            if (controllerState.Inventory == null && player.InventoryRequestId() != 0)
             {
                 controllerState.PostFetchCallback = () =>
                     Server.NextWorldUpdate(() =>

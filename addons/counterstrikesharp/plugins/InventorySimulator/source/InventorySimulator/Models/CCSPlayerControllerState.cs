@@ -15,6 +15,8 @@ public class CCSPlayerControllerState(ulong steamId)
     public ulong SteamID = steamId;
     public bool IsFetching = false;
     public bool AwaitingSpawnInventory;
+    public bool VerificationScheduled;
+    public ulong? FetchedFor;
     public bool IsAuthenticating = false;
     public bool IsLoadedFromFile = false;
     public long WsUpdatedAt = 0;

@@ -38,7 +38,7 @@ namespace MapChooser;
 public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
 {
     public override string ModuleName => "GG1_MapChooser";
-    public override string ModuleVersion => "v1.8.0-listen1";
+    public override string ModuleVersion => "v1.8.0-listen2";
     public override string ModuleAuthor => "Sergey";
     public override string ModuleDescription => "Map chooser, voting, rtv, nominate, etc.";
     public MCCoreAPI MCCoreAPI { get; set; } = null!;
@@ -2627,7 +2627,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
         void Deliver()
         {
             if (!Current()) return;
-            foreach (var p in Utilities.GetPlayers())
+            foreach (var p in VoteControllers())
             {
                 if (!CanVoteOnMap(p) || votePlayers.ContainsKey(p.Slot)) continue;
                 try
@@ -2662,7 +2662,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
             retry.Kill();
             if (!Current()) return;
             if (chat != null)
-                foreach (var p in Utilities.GetPlayers())
+                foreach (var p in VoteControllers())
                     if (notified.TryGetValue(p.Slot, out var sent) && sent != null &&
                         ReferenceEquals(MenuManager.GetActiveMenu(p), sent))
                         MenuManager.CloseActiveMenu(p);
@@ -2671,6 +2671,14 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
         }, TimerFlags.STOP_ON_MAPCHANGE);
         Deliver();
     }
+
+    // Bot-filled listen games can place a joining human beyond the advertised player limit.
+    private static IEnumerable<CCSPlayerController> VoteControllers() =>
+        Utilities.FindAllEntitiesByDesignerName<CCSPlayerController>("cs_player_controller")
+            .Where(p => p.IsValid && p.DesignerName == "cs_player_controller" &&
+                p.Slot is >= 0 and < 64 && p.Connected == PlayerConnectedState.Connected &&
+                !p.IsBot && !p.IsHLTV)
+            .DistinctBy(p => p.Slot).ToArray();
 
     private bool CanVoteOnMap(CCSPlayerController? p) =>
         p is { IsValid: true, IsBot: false, IsHLTV: false, Connected: PlayerConnectedState.Connected }
@@ -2926,7 +2934,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
                             StartRTV();
                             return;
                         }
-                        var playerEntities = Utilities.GetPlayers().Where(CanVoteOnMap);
+                        var playerEntities = VoteControllers().Where(CanVoteOnMap);
                         if (playerEntities != null && playerEntities.Any())
                         {
                             foreach (var playerController in playerEntities)
@@ -3878,7 +3886,7 @@ public class MapChooser : BasePlugin, IPluginConfig<MCConfig>
     {
         int total = 0;
         int rtvs = 0;
-        foreach (var player in Utilities.GetPlayers().Where(CanVoteOnMap))
+        foreach (var player in VoteControllers().Where(CanVoteOnMap))
         {
             if (players[player.Slot]?.VotedRtv == true)
             {

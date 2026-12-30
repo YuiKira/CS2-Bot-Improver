@@ -1,3 +1,4 @@
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using Microsoft.Extensions.Logging;
 
@@ -21,7 +22,7 @@ internal static class InventoryTrace
     {
         Labels.Clear();
         Seen.Clear();
-        Write("3.8.4 listen1 ready");
+        Write("3.8.4 listen2 ready");
     }
 
     private static void Write(string message) =>
@@ -53,6 +54,11 @@ internal static class InventoryTrace
             var pawn = player.PlayerPawn.Value;
             var valid = inv?.IsValid == true;
             var owner = valid ? PlayerHelper.GetPlayerFromSteamId(inv!.SteamID)?.Slot : null;
+            if (stage is "load" or "spawn" or "verify")
+            {
+                var auth = player.AuthorizedSteamID?.SteamId64;
+                Write($"identity slot={player.Slot} maxPlayers={Server.MaxPlayers} connected={player.Connected} auth={(auth is null ? "pending" : auth == player.SteamID ? "match" : "mismatch")} cacheMatchesController={valid && inv!.SteamID == player.SteamID} agents={data?.Agents.Count} hasKit={data?.MusicKit != null}");
+            }
             var model = pawn?.CBodyComponent?.SceneNode?.GetSkeletonInstance()?.ModelState.ModelName;
             Write($"{stage} slot={player.Slot} team={team} inv={Label(inv?.Handle ?? 0)} cache={valid} ownerSlot={owner} stateMatch={state.SteamID == player.SteamID} loaded={data != null} fetching={state.IsFetching} agent={data?.Agents.GetValueOrDefault(team)?.Def} glove={glove?.Def}/{glove?.Paint} music={data?.MusicKit?.MusicId} actualModel={model} actualGlove={pawn?.EconGloves.ItemDefinitionIndex} initialized={pawn?.EconGloves.Initialized} actualMusic={services?.MusicID}/{player.MusicKitID} minmodels={ConVars.MinModels.Value} require={ConVars.IsRequireInventory.Value}");
         }

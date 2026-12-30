@@ -13,6 +13,7 @@ public partial class InventorySimulator
     public void OnMapStart(string mapName)
     {
         InventoryTrace.Reset();
+        PlayerHelper.Reset();
         // Clients clear their skin material cache on map change. Inventories that outlived the old
         // map keep their wears claimed, the others get new ones when they're fetched again.
         WearRegistry.Reset(
@@ -68,6 +69,7 @@ public partial class InventorySimulator
         if (designerName == "cs_player_controller")
         {
             var controller = entity.As<CCSPlayerController>();
+            PlayerHelper.Forget(controller);
             if (controller.SteamID != 0)
                 controller.RemoveState();
         }

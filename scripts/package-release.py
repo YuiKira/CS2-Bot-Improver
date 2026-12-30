@@ -20,10 +20,10 @@ changes = {
     config: root / config,
     "THIRD_PARTY_NOTICES.md": root / "THIRD_PARTY_NOTICES.md",
     "licenses/InventorySimulator.txt": inv / "License.txt",
-    "RELEASE-NOTES.md": root / "dist/R5-NOTES.md",
+    "RELEASE-NOTES.md": root / "dist/v1.4.10.md",
     f"{css}/gamedata/inventory-simulator.json": inv / "gamedata/inventory-simulator.json",
 }
-versions = {"GG1MapChooser": "1.8.0-listen1", "InventorySimulator": "3.8.4-listen1"}
+versions = {"GG1MapChooser": "1.8.0-listen2", "InventorySimulator": "3.8.4-listen2"}
 for name, folder in [("GG1MapChooser", gg), ("InventorySimulator", inv / "bin/Release/plugins/InventorySimulator")]:
     for suffix in ("dll", "deps.json", "pdb"):
         path = f"{name}.{suffix}"
@@ -40,7 +40,7 @@ def encode(obj):
 updates = {name: path.read_bytes() for name, path in changes.items()}
 with ZipFile(previous) as old:
     meta = json.loads(old.read("release-components.json"))
-    meta.update(release="cs2-v1.4.6-skin-map-r5", revision="2026-12-27-listen-r5",
+    meta.update(release="v1.4.10", revision="2026-12-30",
                 previous_r4_asset_sha256=base_hash, in_game_validated=False)
     meta["custom_modules"].update(versions)
     for name, data in updates.items():
