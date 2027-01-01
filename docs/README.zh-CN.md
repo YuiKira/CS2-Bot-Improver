@@ -32,7 +32,7 @@ CS2-Bot-Improver 面向喜欢与人机博弈，或想和朋友一起挑战人机
 
 ## 安装
 
-请前往 **[最新版本](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)** 下载 Windows 完整包。v1.4.10 已集成好友选图和真人饰品，房主端按玩家 SteamID 从 inventory.cstrike.app 读取装备。升级前请阅读[版本说明](../dist/v1.4.10.md)。
+请前往 **[最新版本](https://github.com/YuiKira/CS2-Bot-Improver/releases/latest)** 下载 Windows 完整包。v1.4.11 已集成好友选图和真人饰品，房主端按玩家 SteamID 从 inventory.cstrike.app 读取装备。升级前请阅读[版本说明](../dist/v1.4.11.md)。
 
 ### Windows
 

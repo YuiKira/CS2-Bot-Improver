@@ -6,6 +6,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
+release = "v1.4.11"
 previous, output = map(Path, sys.argv[1:])
 base_hash = sha256(previous.read_bytes()).hexdigest()
 if base_hash != "bab04135b8909afb26d6ae8cf3db2876b82859b4035c6e31c34c63e9af6b13d3":
@@ -20,10 +21,10 @@ changes = {
     config: root / config,
     "THIRD_PARTY_NOTICES.md": root / "THIRD_PARTY_NOTICES.md",
     "licenses/InventorySimulator.txt": inv / "License.txt",
-    "RELEASE-NOTES.md": root / "dist/v1.4.10.md",
+    "RELEASE-NOTES.md": root / "dist" / f"{release}.md",
     f"{css}/gamedata/inventory-simulator.json": inv / "gamedata/inventory-simulator.json",
 }
-versions = {"GG1MapChooser": "1.8.0-listen2", "InventorySimulator": "3.8.4-listen2"}
+versions = {"GG1MapChooser": "1.8.0-listen2", "InventorySimulator": "3.8.4-listen3"}
 for name, folder in [("GG1MapChooser", gg), ("InventorySimulator", inv / "bin/Release/plugins/InventorySimulator")]:
     for suffix in ("dll", "deps.json", "pdb"):
         path = f"{name}.{suffix}"
@@ -40,7 +41,7 @@ def encode(obj):
 updates = {name: path.read_bytes() for name, path in changes.items()}
 with ZipFile(previous) as old:
     meta = json.loads(old.read("release-components.json"))
-    meta.update(release="v1.4.10", revision="2026-12-30",
+    meta.update(release=release, revision="2027-01-01",
                 previous_r4_asset_sha256=base_hash, in_game_validated=False)
     meta["custom_modules"].update(versions)
     for name, data in updates.items():

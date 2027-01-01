@@ -22,7 +22,7 @@ internal static class InventoryTrace
     {
         Labels.Clear();
         Seen.Clear();
-        Write("3.8.4 listen2 ready");
+        Write("3.8.4 listen3 ready");
     }
 
     private static void Write(string message) =>

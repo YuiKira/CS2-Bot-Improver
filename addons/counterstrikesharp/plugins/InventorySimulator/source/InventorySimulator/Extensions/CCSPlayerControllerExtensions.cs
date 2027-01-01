@@ -141,19 +141,37 @@ public static class CCSPlayerControllerExtensions
             PlayerHelper.Observe(self);
             if (self.SteamID != 0 && self.GetState().SteamID != self.SteamID)
                 self.HandleConnect();
+            var state = self.GetState();
+            // A listen host can finish authentication between the connect and spawn events.
+            if (state.Inventory == null && !state.IsFetching && self.TeamNum is 2 or 3 &&
+                !self.IsHLTV && self.InventoryRequestId() != 0)
+                self.RefreshInventory();
             InventoryTrace.Snapshot(self, "spawn");
             self.QueueSpawnCosmetics();
-            var state = self.GetState();
             if (!state.VerificationScheduled && self.TeamNum is 2 or 3 && !self.IsHLTV)
             {
                 state.VerificationScheduled = true;
                 var slot = self.Slot;
-                Runtime.Plugin.AddTimer(12f, () =>
+                var handle = self.EntityHandle.Raw;
+                var remaining = 15;
+                void CheckIdentity()
                 {
                     var current = Utilities.GetPlayerFromSlot(slot);
-                    if (current?.IsValid == true && !current.IsBot && current.GetState() == state)
-                        current.VerifyInventory(state);
-                }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
+                    if (current?.IsValid != true || current.IsBot || current.IsHLTV ||
+                        current.EntityHandle.Raw != handle || current.GetState() != state)
+                        return;
+                    if (current.InventoryRequestId() == 0)
+                    {
+                        // Poll only local identity while Steam is starting. Never request a mismatched account.
+                        if (remaining-- > 0)
+                            Runtime.Plugin.AddTimer(2f, CheckIdentity, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
+                        else
+                            state.VerificationScheduled = false;
+                        return;
+                    }
+                    current.VerifyInventory(state);
+                }
+                Runtime.Plugin.AddTimer(12f, CheckIdentity, CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
             }
             var id = self.SteamID;
             Runtime.Plugin.AddTimer(2f, () =>
